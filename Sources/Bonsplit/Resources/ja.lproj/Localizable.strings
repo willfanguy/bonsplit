@@ -1,2 +1,30 @@
 "command.moveTabToLeftPane.title" = "左のペインへ移動";
 "command.moveTabToRightPane.title" = "右のペインへ移動";
+
+/* Tab group context menu */
+"group.context.newGroup" = "新しいグループ";
+"group.context.addToGroup" = "グループに追加";
+"group.context.removeFromGroup" = "グループから削除";
+
+/* Group pill context menu */
+"group.pill.rename" = "グループ名を変更…";
+"group.pill.groupColor" = "グループの色";
+"group.pill.collapse" = "グループを折りたたむ";
+"group.pill.expand" = "グループを展開";
+"group.pill.delete" = "グループを削除";
+
+/* Group rename alert */
+"group.rename.title" = "グループ名を変更";
+"group.rename.message" = "グループの新しい名前を入力してください。";
+"group.rename.confirm" = "変更";
+"group.rename.cancel" = "キャンセル";
+
+/* Group color palette */
+"group.color.indigo" = "インディゴ";
+"group.color.red" = "レッド";
+"group.color.green" = "グリーン";
+"group.color.amber" = "アンバー";
+"group.color.purple" = "パープル";
+"group.color.pink" = "ピンク";
+"group.color.cyan" = "シアン";
+"group.color.slate" = "スレート";

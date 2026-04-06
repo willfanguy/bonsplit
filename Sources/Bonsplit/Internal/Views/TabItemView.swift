@@ -50,6 +50,7 @@ struct TabItemView: View {
     let onClose: () -> Void
     let onZoomToggle: () -> Void
     let onContextAction: (TabContextAction) -> Void
+    let onAssignToGroup: (UUID) -> Void
 
     @State private var isHovered = false
     @State private var isCloseHovered = false
@@ -173,6 +174,15 @@ struct TabItemView: View {
         )
         .padding(.bottom, isSelected ? 1 : 0)
         .background(tabBackground.saturation(saturation))
+        .overlay(alignment: .bottom) {
+            if let gid = contextMenuState.currentGroupId,
+               let group = contextMenuState.groups.first(where: { $0.id == gid }),
+               let nsColor = NSColor(tabGroupHex: group.colorHex) {
+                Rectangle()
+                    .fill(Color(nsColor: nsColor))
+                    .frame(height: 2)
+            }
+        }
         .animation(.easeInOut(duration: 0.14), value: showsShortcutHint)
         .contentShape(Rectangle())
         // Middle click to close (macOS convention).
@@ -393,6 +403,34 @@ struct TabItemView: View {
             contextButton("Mark Tab as Unread", action: .markAsUnread)
                 .disabled(!contextMenuState.canMarkAsUnread)
         }
+
+        Divider()
+
+        if contextMenuState.currentGroupId != nil {
+            localizedContextButton("group.context.removeFromGroup", defaultValue: "Remove from Group", action: .removeFromGroup)
+        }
+
+        if !contextMenuState.groups.isEmpty {
+            Menu(Bundle.module.localizedString(forKey: "group.context.addToGroup", value: "Add to Group", table: nil)) {
+                ForEach(contextMenuState.groups) { group in
+                    Button {
+                        onAssignToGroup(group.id)
+                    } label: {
+                        Label {
+                            Text(group.name)
+                        } icon: {
+                            Image(nsImage: TabGroupHeaderView.colorSwatchImage(
+                                hex: group.colorHex,
+                                isSelected: contextMenuState.currentGroupId == group.id
+                            ))
+                        }
+                    }
+                    .disabled(contextMenuState.currentGroupId == group.id)
+                }
+            }
+        }
+
+        localizedContextButton("group.context.newGroup", defaultValue: "New Group", action: .newGroup)
     }
 
     @ViewBuilder

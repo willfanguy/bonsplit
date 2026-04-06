@@ -7,15 +7,54 @@ final class PaneState: Identifiable {
     let id: PaneID
     var tabs: [TabItem]
     var selectedTabId: UUID?
+    var groups: [TabGroup]
 
     init(
         id: PaneID = PaneID(),
         tabs: [TabItem] = [],
-        selectedTabId: UUID? = nil
+        selectedTabId: UUID? = nil,
+        groups: [TabGroup] = []
     ) {
         self.id = id
         self.tabs = tabs
         self.selectedTabId = selectedTabId ?? tabs.first?.id
+        self.groups = groups
+    }
+
+    // MARK: - Group Management
+
+    func addGroup(_ group: TabGroup) {
+        guard !groups.contains(where: { $0.id == group.id }) else { return }
+        groups.append(group)
+    }
+
+    @discardableResult
+    func removeGroup(_ groupId: UUID) -> TabGroup? {
+        guard let index = groups.firstIndex(where: { $0.id == groupId }) else { return nil }
+        for i in tabs.indices where tabs[i].groupId == groupId {
+            tabs[i].groupId = nil
+        }
+        return groups.remove(at: index)
+    }
+
+    func group(for id: UUID) -> TabGroup? {
+        groups.first { $0.id == id }
+    }
+
+    func toggleGroupCollapsed(_ groupId: UUID) {
+        guard let index = groups.firstIndex(where: { $0.id == groupId }) else { return }
+        groups[index].isCollapsed.toggle()
+
+        // If collapsing and the selected tab is in this group, select the first
+        // visible tab outside the group so the pane doesn't appear empty.
+        if groups[index].isCollapsed,
+           let selectedId = selectedTabId,
+           tabs.first(where: { $0.id == selectedId })?.groupId == groupId {
+            let firstVisible = tabs.first { $0.groupId != groupId }
+            if let fallback = firstVisible {
+                selectTab(fallback.id)
+            }
+        }
     }
 
     /// Currently selected tab

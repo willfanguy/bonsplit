@@ -1,2 +1,30 @@
 "command.moveTabToLeftPane.title" = "Move to Left Pane";
 "command.moveTabToRightPane.title" = "Move to Right Pane";
+
+/* Tab group context menu */
+"group.context.newGroup" = "New Group";
+"group.context.addToGroup" = "Add to Group";
+"group.context.removeFromGroup" = "Remove from Group";
+
+/* Group pill context menu */
+"group.pill.rename" = "Rename Group…";
+"group.pill.groupColor" = "Group Color";
+"group.pill.collapse" = "Collapse Group";
+"group.pill.expand" = "Expand Group";
+"group.pill.delete" = "Delete Group";
+
+/* Group rename alert */
+"group.rename.title" = "Rename Group";
+"group.rename.message" = "Enter a new name for the group.";
+"group.rename.confirm" = "Rename";
+"group.rename.cancel" = "Cancel";
+
+/* Group color palette */
+"group.color.indigo" = "Indigo";
+"group.color.red" = "Red";
+"group.color.green" = "Green";
+"group.color.amber" = "Amber";
+"group.color.purple" = "Purple";
+"group.color.pink" = "Pink";
+"group.color.cyan" = "Cyan";
+"group.color.slate" = "Slate";

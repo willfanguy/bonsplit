@@ -46,6 +46,8 @@ struct TabContextMenuState {
     let isZoomed: Bool
     let hasSplits: Bool
     let shortcuts: [TabContextAction: KeyboardShortcut]
+    let groups: [TabGroup]
+    let currentGroupId: UUID?
 
     var canMarkAsUnread: Bool {
         !isUnread
@@ -96,6 +98,50 @@ struct TabBarView: View {
         shouldShowFullSaturation ? 1.0 : 0.0
     }
 
+    // MARK: - Grouped tab row
+
+    private enum TabRowElement: Identifiable {
+        case groupHeader(TabGroup)
+        case tab(index: Int, item: TabItem)
+
+        var id: String {
+            switch self {
+            case .groupHeader(let g): return "group-\(g.id.uuidString)"
+            case .tab(_, let t): return "tab-\(t.id.uuidString)"
+            }
+        }
+    }
+
+    /// Flat array of row elements: group headers inserted before each group's first tab,
+    /// ungrouped tabs rendered as-is in their original order. Collapsed groups emit only
+    /// the header (tabs are hidden).
+    private var tabRowElements: [TabRowElement] {
+        var result: [TabRowElement] = []
+        var lastSeenGroupId: UUID? = nil
+
+        for (index, tab) in pane.tabs.enumerated() {
+            if let gid = tab.groupId, gid != lastSeenGroupId {
+                if let group = pane.group(for: gid) {
+                    result.append(.groupHeader(group))
+                }
+                lastSeenGroupId = gid
+            } else if tab.groupId == nil {
+                lastSeenGroupId = nil
+            }
+
+            // Skip tabs in collapsed groups
+            if let gid = tab.groupId,
+               let group = pane.group(for: gid),
+               group.isCollapsed {
+                continue
+            }
+
+            result.append(.tab(index: index, item: tab))
+        }
+
+        return result
+    }
+
     private var appearance: BonsplitConfiguration.Appearance {
         controller.configuration.appearance
     }
@@ -116,9 +162,34 @@ struct TabBarView: View {
                 ScrollViewReader { proxy in
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: TabBarMetrics.tabSpacing) {
-                            ForEach(Array(pane.tabs.enumerated()), id: \.element.id) { index, tab in
-                                tabItem(for: tab, at: index)
-                                    .id(tab.id)
+                            ForEach(tabRowElements) { element in
+                                switch element {
+                                case .groupHeader(let group):
+                                    TabGroupHeaderView(
+                                        group: group,
+                                        tabCount: pane.tabs.filter { $0.groupId == group.id }.count,
+                                        appearance: appearance,
+                                        onToggleCollapse: { groupId in
+                                            controller.toggleGroupCollapsed(groupId, inPane: pane.id)
+                                        },
+                                        onRename: { groupId in
+                                            promptRenameGroup(groupId)
+                                        },
+                                        onDelete: { groupId in
+                                            controller.deleteGroup(groupId, inPane: pane.id)
+                                        },
+                                        onChangeColor: { groupId, colorHex in
+                                            changeGroupColor(groupId, to: colorHex)
+                                        },
+                                        onTabDrop: { droppedTabId in
+                                            controller.assignTab(TabID(id: droppedTabId), toGroup: group.id)
+                                            return true
+                                        }
+                                    )
+                                case .tab(let index, let tab):
+                                    tabItem(for: tab, at: index)
+                                        .id(tab.id)
+                                }
                             }
 
                             // Unified drop zone after the last tab.
@@ -281,6 +352,9 @@ struct TabBarView: View {
             },
             onContextAction: { action in
                 controller.requestTabContextAction(action, for: TabID(id: tab.id), inPane: pane.id)
+            },
+            onAssignToGroup: { groupId in
+                controller.assignTab(TabID(id: tab.id), toGroup: groupId)
             }
         )
         .background(
@@ -339,8 +413,40 @@ struct TabBarView: View {
             canMoveToRightPane: controller.adjacentPane(to: pane.id, direction: .right) != nil,
             isZoomed: splitViewController.zoomedPaneId == pane.id,
             hasSplits: splitViewController.rootNode.allPaneIds.count > 1,
-            shortcuts: controller.contextMenuShortcuts
+            shortcuts: controller.contextMenuShortcuts,
+            groups: pane.groups,
+            currentGroupId: tab.groupId
         )
+    }
+
+    // MARK: - Group helpers
+
+    private func promptRenameGroup(_ groupId: UUID) {
+        guard let group = pane.group(for: groupId) else { return }
+        let loc = { (key: String, def: String) in
+            Bundle.module.localizedString(forKey: key, value: def, table: nil)
+        }
+        let alert = NSAlert()
+        alert.messageText = loc("group.rename.title", "Rename Group")
+        alert.informativeText = loc("group.rename.message", "Enter a new name for the group.")
+        alert.addButton(withTitle: loc("group.rename.confirm", "Rename"))
+        alert.addButton(withTitle: loc("group.rename.cancel", "Cancel"))
+
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 200, height: 24))
+        field.stringValue = group.name
+        alert.accessoryView = field
+        alert.window.initialFirstResponder = field
+
+        if alert.runModal() == .alertFirstButtonReturn {
+            let newName = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !newName.isEmpty {
+                controller.renameGroup(groupId, to: newName, inPane: pane.id)
+            }
+        }
+    }
+
+    private func changeGroupColor(_ groupId: UUID, to colorHex: String) {
+        controller.changeGroupColor(groupId, to: colorHex, inPane: pane.id)
     }
 
     // MARK: - Item Provider

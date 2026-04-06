@@ -18,4 +18,7 @@ public enum TabContextAction: String, CaseIterable, Sendable {
     case markAsRead
     case markAsUnread
     case toggleZoom
+    case newGroup
+    case addToGroup
+    case removeFromGroup
 }

@@ -332,6 +332,96 @@ public final class BonsplitController {
         return true
     }
 
+    // MARK: - Group Operations
+
+    /// Create a new group in a pane and return its ID.
+    /// - Parameters:
+    ///   - id: Explicit UUID for the group. Pass nil to generate a new one.
+    ///   - name: Display name for the group.
+    ///   - colorHex: Six-character hex color string (no leading #), e.g. "8B5CF6".
+    ///   - paneId: Pane to add the group to. Defaults to the focused pane.
+    /// - Returns: The new group's UUID, or nil if no pane was found.
+    @discardableResult
+    public func createGroup(id: UUID? = nil, name: String, colorHex: String, isCollapsed: Bool = false, inPane paneId: PaneID? = nil) -> UUID? {
+        let targetId = paneId ?? focusedPaneId
+        guard let targetId,
+              let pane = internalController.rootNode.findPane(PaneID(id: targetId.id)) else { return nil }
+        let group = TabGroup(id: id ?? UUID(), name: name, colorHex: colorHex, isCollapsed: isCollapsed)
+        pane.addGroup(group)
+        return group.id
+    }
+
+    /// Assign a tab to a group. The tab is moved immediately after the last tab
+    /// already in the group, so grouped tabs stay contiguous.
+    /// - Parameters:
+    ///   - tabId: The tab to assign.
+    ///   - groupId: The group to assign it to.
+    public func assignTab(_ tabId: TabID, toGroup groupId: UUID) {
+        guard let (pane, tabIndex) = findTabInternal(tabId),
+              pane.group(for: groupId) != nil else { return }
+        pane.tabs[tabIndex].groupId = groupId
+
+        // Move the tab to sit after the last tab currently in this group.
+        let lastGroupIndex = pane.tabs.indices.last(where: {
+            $0 != tabIndex && pane.tabs[$0].groupId == groupId
+        })
+        if let dest = lastGroupIndex {
+            let insertAt = dest + 1
+            if insertAt != tabIndex {
+                pane.moveTab(from: tabIndex, to: insertAt)
+            }
+        }
+    }
+
+    /// Remove a tab from its current group (sets groupId to nil).
+    public func removeTabFromGroup(_ tabId: TabID) {
+        guard let (pane, tabIndex) = findTabInternal(tabId) else { return }
+        pane.tabs[tabIndex].groupId = nil
+    }
+
+    /// Delete a group from a pane, ungrouping all its tabs.
+    /// - Parameters:
+    ///   - groupId: The group to delete.
+    ///   - paneId: The pane containing the group. Defaults to the focused pane.
+    public func deleteGroup(_ groupId: UUID, inPane paneId: PaneID? = nil) {
+        let targetId = paneId ?? focusedPaneId
+        guard let targetId,
+              let pane = internalController.rootNode.findPane(PaneID(id: targetId.id)) else { return }
+        pane.removeGroup(groupId)
+    }
+
+    /// Rename a group.
+    public func renameGroup(_ groupId: UUID, to name: String, inPane paneId: PaneID? = nil) {
+        let targetId = paneId ?? focusedPaneId
+        guard let targetId,
+              let pane = internalController.rootNode.findPane(PaneID(id: targetId.id)) else { return }
+        guard let index = pane.groups.firstIndex(where: { $0.id == groupId }) else { return }
+        pane.groups[index].name = name
+    }
+
+    /// Change a group's color.
+    public func changeGroupColor(_ groupId: UUID, to colorHex: String, inPane paneId: PaneID? = nil) {
+        let targetId = paneId ?? focusedPaneId
+        guard let targetId,
+              let pane = internalController.rootNode.findPane(PaneID(id: targetId.id)) else { return }
+        guard let index = pane.groups.firstIndex(where: { $0.id == groupId }) else { return }
+        pane.groups[index].colorHex = colorHex
+    }
+
+    /// Toggle a group's collapsed state.
+    public func toggleGroupCollapsed(_ groupId: UUID, inPane paneId: PaneID? = nil) {
+        let targetId = paneId ?? focusedPaneId
+        guard let targetId,
+              let pane = internalController.rootNode.findPane(PaneID(id: targetId.id)) else { return }
+        pane.toggleGroupCollapsed(groupId)
+    }
+
+    /// Return all groups in a pane.
+    public func groups(inPane paneId: PaneID) -> [TabGroup] {
+        guard let pane = internalController.rootNode.findPane(PaneID(id: paneId.id)) else { return [] }
+        return pane.groups
+    }
+
     /// Move to previous tab in focused pane
     public func selectPreviousTab() {
         internalController.selectPreviousTab()
